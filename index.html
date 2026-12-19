@@ -141,6 +141,9 @@
     <div class="hint">한 줄에 한 문제씩 <b>문제 | 정답</b> 형태로 적으세요. 이미지는 따로 올려 주세요.</div>
     <textarea id="bulk" placeholder="대한민국의 수도는? | 서울&#10;1+1은? | 2"></textarea><br>
     <button class="btn blue small" onclick="applyBulk()">표에 채우기</button>
+    <h3>② -2 보물상자 확률</h3>
+<div class="hint">정답을 맞혔을 때 보상 점수 대신 보물상자가 나올 확률(%)입니다. 0~100 사이 숫자를 입력하세요.</div>
+<input id="cloverRate" type="number" min="0" max="100" step="1" style="width:140px;font-size:22px;padding:8px;border:2px solid #999;border-radius:8px"> %
     <h3>③ 팀 설정</h3>
     <div class="hint">팀 이름을 쉼표로 구분해 적으세요. 팀 수만큼 점수판이 생깁니다. (6팀 권장)</div>
     <input id="teamNames">
@@ -172,7 +175,9 @@ const names = (src && src.names && src.names.length) ? src.names : ['1팀','2팀
 const scoresSaved = load('quizScores', []);
 let teams = names.map((n, i) => ({ name: n, score: scoresSaved[i] || 0 }));
 let used = load('quizUsed', []);
-let pw = localStorage.getItem('quizPw') || '1234';
+let pw = localStorage.getItem('quizPw') || '0330';
+// 보물상자 확률(%) - 임시 저장본 또는 공유 파일 값 사용, 없으면 20%
+let cloverRate = (src && typeof src.cloverRate === 'number') ? src.cloverRate : 20;
 const saveScores = () => save('quizScores', teams.map(t => t.score));
 
 for (let i = 0; i < 28; i++) {
@@ -288,7 +293,7 @@ function showMsg(boxId, html, bad) {
 }
 
 function startReward() {
-  if (Math.random() < 0.2) return startClover();
+    if (Math.random() * 100 < cloverRate) return startClover();
   const pts = Math.floor(Math.random() * 20) + 1;
   document.getElementById('rewardTeams').innerHTML = '';
   go('reward');
@@ -413,6 +418,7 @@ function openDev() {
     rows.appendChild(r);
   });
   document.getElementById('teamNames').value = teams.map(t => t.name).join(', ');
+    document.getElementById('cloverRate').value = cloverRate;
   go('dev');
 }
 function collect() {
@@ -438,13 +444,17 @@ function saveDev(quiet) {
   Q = collect();
   const n = getNames();
   teams = n.map((name, i) => ({ name, score: teams[i] ? teams[i].score : 0 }));
+  // 확률: 0~100 범위로 보정
+  let r = parseFloat(document.getElementById('cloverRate').value);
+  if (isNaN(r)) r = 20;
+  cloverRate = Math.max(0, Math.min(100, r));
   saveScores();
-  try { save('quizDraft', { Q, names: n, savedAt: Date.now() }); if (quiet !== true) alert('이 브라우저에 임시 저장했습니다.\n다른 브라우저에서도 보려면 "공유 파일 만들기"를 하세요.'); }
+  try { save('quizDraft', { Q, names: n, cloverRate, savedAt: Date.now() }); if (quiet !== true) alert('이 브라우저에 임시 저장했습니다.\n(보물상자 확률 ' + cloverRate + '%)\n다른 브라우저에서도 보려면 "공유 파일 만들기"를 하세요.'); }
   catch (e) { alert('저장 공간이 부족합니다. 이미지를 줄이거나 공유 파일 방식을 사용하세요.'); }
 }
 function makeShare() {
   saveDev(true);
-  const data = { version: Date.now(), Q, names: teams.map(t => t.name) };
+  const data = { version: Date.now(), Q, names: teams.map(t => t.name), cloverRate };
   const text = 'window.QUIZ_DATA = ' + JSON.stringify(data) + ';';
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/javascript' }));
