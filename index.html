@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>퀴즈 도전!</title>
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; font-family: 'Jua','Malgun Gothic',sans-serif; color: #1f1a33;
+    background: linear-gradient(135deg,#1b1464,#5b2a9e 40%,#c2307a 75%,#ff7b54); background-attachment: fixed; }
+  .blob { position: fixed; border-radius: 50%; filter: blur(60px); opacity: .45; z-index: 0; pointer-events: none; animation: drift 14s ease-in-out infinite alternate; }
+  .b1 { width: 360px; height: 360px; background: #00e5ff; left: -80px; top: 8%; }
+  .b2 { width: 420px; height: 420px; background: #ffd400; right: -120px; top: 40%; animation-delay: -5s; }
+  .b3 { width: 320px; height: 320px; background: #ff4ecd; left: 30%; bottom: -120px; animation-delay: -9s; }
+  @keyframes drift { to { transform: translate(60px,-50px) scale(1.2); } }
+  .star { position: fixed; z-index: 0; pointer-events: none; color: #fff; animation: tw 2.5s ease-in-out infinite; }
+  @keyframes tw { 0%,100% { opacity: .15; transform: scale(.7); } 50% { opacity: 1; transform: scale(1.2); } }
+
+  .screen { display: none; position: relative; z-index: 1; min-height: 100vh; padding: 16px; flex-direction: column; align-items: center; }
+  .screen.active { display: flex; }
+  h1 { color: #fff; font-size: 64px; margin: 4px 0 12px; font-weight: normal; text-align: center; text-shadow: 0 4px 0 #1b1464, 0 0 28px rgba(255,255,255,.6); }
+  button { font-family: inherit; cursor: pointer; }
+  .btn { font-size: 30px; color: #fff; border: none; border-radius: 40px; padding: 14px 36px; margin: 8px;
+    background: linear-gradient(135deg,#ff5f8f,#e0245e); box-shadow: 0 5px 0 #9c1442; text-shadow: 0 2px 2px rgba(0,0,0,.35); }
+  .btn:active { transform: translateY(4px); box-shadow: 0 1px 0 #9c1442; }
+  .btn.blue { background: linear-gradient(135deg,#3aa0ff,#1565d8); box-shadow: 0 5px 0 #0d3f94; }
+  .btn.green { background: linear-gradient(135deg,#2fd06b,#119a43); box-shadow: 0 5px 0 #0a6a2d; }
+  .btn.gray { background: linear-gradient(135deg,#6d6d85,#45455c); box-shadow: 0 5px 0 #2c2c3d; }
+  .btn.small { font-size: 20px; padding: 9px 20px; }
+
+  /* 메인: 화면 꽉 채우기 */
+  #main { height: 100vh; padding: 10px 14px; }
+  #main h1 { font-size: clamp(40px, 6.5vw, 84px); margin: 0 0 8px; }
+  #board { display: grid; grid-template-columns: repeat(6,1fr); gap: 10px; width: 100%; margin-bottom: 10px; }
+  .team { background: #fff; border-radius: 18px; padding: 6px 8px; text-align: center; box-shadow: 0 6px 14px rgba(0,0,0,.3); border-bottom: 6px solid #ffd400; }
+  .team .name { font-size: clamp(20px, 2.4vw, 34px); color: #222; }
+  .team .score { font-size: clamp(34px, 4.2vw, 66px); color: #d6165a; line-height: 1.05; }
+  .team .adj button { border: none; background: #ffe58a; color: #222; border-radius: 8px; font-size: 20px; margin: 2px; width: 38px; height: 30px; }
+  #grid { display: grid; grid-template-columns: repeat(6,1fr); grid-template-rows: repeat(5,1fr); gap: 12px; width: 100%; flex: 1; min-height: 0; }
+  .num { font-size: clamp(40px, 7vw, 110px); color: #fff; border: 4px solid rgba(255,255,255,.9); border-radius: 22px;
+    text-shadow: 0 4px 5px rgba(0,0,0,.55); box-shadow: 0 8px 16px rgba(0,0,0,.35); transition: transform .15s; }
+  .num:hover { transform: scale(1.05) rotate(-2deg); }
+  .num.used { visibility: hidden; }
+
+  .panel { background: #fff; border: 5px solid #ffd400; border-radius: 30px; padding: 30px; width: 100%; max-width: 1000px; text-align: center; margin: auto 0; box-shadow: 0 12px 40px rgba(0,0,0,.4); }
+  .panel h1 { color: #d6165a; text-shadow: none; font-size: 52px; }
+  #qNo { font-size: 44px; color: #fff; background: #5b2a9e; display: inline-block; padding: 4px 28px; border-radius: 30px; }
+  #qText { font-size: clamp(34px,5vw,58px); margin: 20px 0; white-space: pre-wrap; word-break: keep-all; line-height: 1.35; }
+  #qImg { max-width: 100%; max-height: 42vh; border-radius: 16px; box-shadow: 0 4px 14px rgba(0,0,0,.3); display: none; margin: 0 auto 10px; }
+  #qAns { font-size: clamp(38px,5.5vw,66px); color: #fff; background: #e0245e; border-radius: 20px; padding: 14px; margin: 10px 0; word-break: keep-all; white-space: pre-wrap; display: none; }
+  #points { font-size: 160px; color: #d6165a; text-shadow: 4px 4px 0 #ffd400; line-height: 1.1; }
+  #points small { font-size: 56px; }
+  .teamBtns { margin: 12px 0; font-size: 28px; }
+  .teamBtns .msg { font-size: 32px; color: #0a7a35; background: #e3ffe9; border-radius: 16px; padding: 12px; margin: 8px 0; }
+  .teamBtns .bad { color: #b3001f; background: #ffe3e8; }
+  #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+
+  #chests { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; margin: 20px 0; }
+  .chest { background: #fff3c4; border: 5px solid #ff9f1c; border-radius: 24px; padding: 20px; width: 260px; min-height: 270px; font-size: 30px; color: #1f1a33; box-shadow: 0 6px 14px rgba(0,0,0,.3); }
+  .chest .ico { font-size: 100px; display: block; }
+  .chest small { display: block; font-size: 21px; margin-top: 6px; color: #444; }
+  .chest:not(.open):hover { transform: translateY(-6px) rotate(-3deg); }
+  .chest.open { background: #fff; cursor: default; animation: pop .5s; border-color: #e0245e; }
+  .chest.dim { opacity: .4; }
+  @keyframes pop { 0%{transform:scale(.7)} 60%{transform:scale(1.15)} 100%{transform:scale(1)} }
+
+  #dev .panel { max-width: 1050px; text-align: left; border-color: #888; color: #222; }
+  #dev h1 { font-size: 38px; }
+  #dev h3 { margin: 20px 0 8px; font-size: 24px; color: #5b2a9e; }
+  .hint { font-size: 17px; color: #444; margin-bottom: 6px; font-family: 'Malgun Gothic',sans-serif; }
+  .row { display: flex; gap: 8px; margin-bottom: 8px; align-items: flex-start; flex-wrap: wrap; }
+  .row b { width: 40px; padding-top: 8px; font-size: 20px; }
+  .row textarea, .row input[type=text], #bulk, #teamNames { font-family: 'Malgun Gothic',sans-serif; font-size: 16px; padding: 7px; border: 2px solid #999; border-radius: 8px; color: #111; }
+  .row textarea { flex: 3; min-width: 200px; height: 52px; resize: vertical; }
+  .row input[type=text] { flex: 1; min-width: 120px; }
+  .imgbox { display: flex; align-items: center; gap: 6px; }
+  .imgbox img { height: 48px; border-radius: 6px; border: 1px solid #aaa; }
+  .imgbox button { font-size: 14px; padding: 6px 10px; border: none; border-radius: 8px; background: #ddd; color: #111; }
+  #bulk { width: 100%; height: 110px; }
+  #teamNames { width: 100%; }
+  #gear { position: fixed; right: 14px; bottom: 14px; z-index: 5; font-size: 24px; border: none; background: rgba(255,255,255,.85); border-radius: 50%; width: 50px; height: 50px; }
+  @media (max-width: 700px) { #board { grid-template-columns: repeat(3,1fr); } #points { font-size: 90px; } }
+</style>
+</head>
+<body>
+<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+<canvas id="confetti"></canvas>
+
+<div class="screen active" id="main">
+  <h1>🎯 퀴즈 도전! 번호를 골라 보세요</h1>
+  <div id="board"></div>
+  <div id="grid"></div>
+  <button id="gear" onclick="openDev()" title="개발자 화면">⚙️</button>
+</div>
+
+<div class="screen" id="quiz">
+  <div class="panel">
+    <div id="qNo"></div>
+    <div id="qText"></div>
+    <img id="qImg" alt="">
+    <div id="qAns"></div>
+    <div id="quizBtns"><button class="btn blue" onclick="showAnswer()">✅ 정답 확인</button></div>
+    <div id="afterBtns" style="display:none">
+      <button class="btn green" onclick="startReward()">🎁 정답! 보상 받기</button>
+      <button class="btn gray" onclick="go('main')">🏠 메인 화면</button>
+    </div>
+  </div>
+</div>
+
+<div class="screen" id="reward">
+  <div class="panel">
+    <h1>🎉 축하합니다! 🎉</h1>
+    <div id="points">0<small>점</small></div>
+    <div class="teamBtns" id="rewardTeams"></div>
+    <button class="btn gray" onclick="go('main')">🏠 메인 화면</button>
+  </div>
+</div>
+
+<div class="screen" id="clover">
+  <div class="panel">
+    <h1>🧰 행운의 보물상자 🧰</h1>
+    <div id="cloverGuide" style="font-size:32px">보물상자를 하나 골라 열어 보세요!</div>
+    <div id="chests"></div>
+    <div class="teamBtns" id="cloverTeams"></div>
+    <button class="btn gray" onclick="go('main')">🏠 메인 화면</button>
+  </div>
+</div>
+
+<div class="screen" id="dev">
+  <div class="panel">
+    <h1>⚙️ 개발자 화면</h1>
+    <div class="hint" style="font-size:18px;background:#fff6cc;padding:10px;border-radius:10px">
+      📌 순서: ① 문제 입력 → ② <b>임시 저장</b> → ③ <b>공유 파일 만들기</b> → ④ 내려받은 <b>quiz-data.js</b>를 깃허브에 올리기.<br>
+      그러면 어떤 컴퓨터·브라우저에서 열어도 같은 문제가 나옵니다.
+    </div>
+    <h3>① 문제와 정답 입력 (오른쪽에서 이미지 선택 가능)</h3>
+    <div id="devRows"></div>
+    <h3>② 한꺼번에 붙여넣기</h3>
+    <div class="hint">한 줄에 한 문제씩 <b>문제 | 정답</b> 형태로 적으세요. 이미지는 따로 올려 주세요.</div>
+    <textarea id="bulk" placeholder="대한민국의 수도는? | 서울&#10;1+1은? | 2"></textarea><br>
+    <button class="btn blue small" onclick="applyBulk()">표에 채우기</button>
+    <h3>③ 팀 설정</h3>
+    <div class="hint">팀 이름을 쉼표로 구분해 적으세요. 팀 수만큼 점수판이 생깁니다. (6팀 권장)</div>
+    <input id="teamNames">
+    <h3>④ 저장과 공유</h3>
+    <button class="btn small" onclick="saveDev()">💾 임시 저장 (이 브라우저)</button>
+    <button class="btn green small" onclick="makeShare()">📦 공유 파일 만들기 (quiz-data.js)</button>
+    <button class="btn gray small" onclick="resetUsed()">🔄 사라진 번호 되살리기</button>
+    <button class="btn gray small" onclick="resetScores()">0️⃣ 점수 초기화</button>
+    <button class="btn gray small" onclick="clearDraft()">🧹 임시 저장 지우기</button>
+    <button class="btn gray small" onclick="changePw()">🔑 비밀번호 변경</button>
+    <button class="btn blue small" onclick="saveDev(true);go('main')">🏠 메인 화면</button>
+  </div>
+</div>
+
+<script src="quiz-data.js"></script>
+<script>
+const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch(e) { return d; } };
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+const base = window.QUIZ_DATA || null;
+const draft = load('quizDraft', null);
+let src = null;
+if (draft && (!base || draft.savedAt > (base.version || 0))) src = draft; else if (base) src = base;
+
+let Q = (src && src.Q && src.Q.length === 30) ? src.Q
+  : Array.from({length: 30}, (_, i) => ({ q: `${i+1}번 문제입니다. (개발자 화면에서 수정하세요)`, a: `${i+1}번 정답`, img: '' }));
+Q.forEach(x => { if (!x.img) x.img = ''; });
+const names = (src && src.names && src.names.length) ? src.names : ['1팀','2팀','3팀','4팀','5팀','6팀'];
+const scoresSaved = load('quizScores', []);
+let teams = names.map((n, i) => ({ name: n, score: scoresSaved[i] || 0 }));
+let used = load('quizUsed', []);
+let pw = localStorage.getItem('quizPw') || '1234';
+const saveScores = () => save('quizScores', teams.map(t => t.score));
+
+for (let i = 0; i < 28; i++) {
+  const s = document.createElement('div');
+  s.className = 'star'; s.textContent = ['✦','✧','★','✨'][i % 4];
+  s.style.left = Math.random() * 98 + 'vw'; s.style.top = Math.random() * 96 + 'vh';
+  s.style.fontSize = (12 + Math.random() * 22) + 'px';
+  s.style.animationDelay = (-Math.random() * 3) + 's';
+  document.body.appendChild(s);
+}
+
+function go(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if (id === 'main') { renderBoard(); renderGrid(); }
+  window.scrollTo(0, 0);
+}
+
+function renderBoard() {
+  const b = document.getElementById('board'); b.innerHTML = '';
+  b.style.gridTemplateColumns = `repeat(${Math.min(teams.length, 6)},1fr)`;
+  teams.forEach(t => {
+    const d = document.createElement('div'); d.className = 'team';
+    d.innerHTML = '<div class="name"></div><div class="score"></div><div class="adj"><button>－</button><button>＋</button></div>';
+    d.querySelector('.name').textContent = t.name;
+    d.querySelector('.score').textContent = t.score + '점';
+    const [m, p] = d.querySelectorAll('button');
+    m.onclick = () => { t.score -= 1; saveScores(); renderBoard(); };
+    p.onclick = () => { t.score += 1; saveScores(); renderBoard(); };
+    b.appendChild(d);
+  });
+}
+
+const grads = ['#ff5f8f,#e0245e','#ffb300,#ff7a00','#2bb8ff,#1565d8','#2fd06b,#119a43','#a46bff,#6a2fd1'];
+function renderGrid() {
+  const g = document.getElementById('grid'); g.innerHTML = '';
+  for (let i = 1; i <= 30; i++) {
+    const b = document.createElement('button');
+    b.className = 'num' + (used.includes(i) ? ' used' : '');
+    b.style.background = `linear-gradient(135deg,${grads[(i - 1) % grads.length]})`;
+    b.textContent = i;
+    b.onclick = () => openQuiz(i);
+    g.appendChild(b);
+  }
+}
+
+let curNo = 0;
+function openQuiz(n) {
+  curNo = n;
+  if (!used.includes(n)) { used.push(n); save('quizUsed', used); }
+  document.getElementById('qNo').textContent = n + '번 문제';
+  document.getElementById('qText').textContent = Q[n - 1].q;
+  const im = document.getElementById('qImg');
+  if (Q[n - 1].img) { im.src = Q[n - 1].img; im.style.display = 'block'; } else { im.style.display = 'none'; im.removeAttribute('src'); }
+  document.getElementById('qAns').style.display = 'none';
+  document.getElementById('quizBtns').style.display = 'block';
+  document.getElementById('afterBtns').style.display = 'none';
+  go('quiz'); beep(660, .12);
+}
+function showAnswer() {
+  const a = document.getElementById('qAns');
+  a.textContent = '정답: ' + Q[curNo - 1].a; a.style.display = 'block';
+  document.getElementById('quizBtns').style.display = 'none';
+  document.getElementById('afterBtns').style.display = 'block';
+  beep(880, .15);
+}
+
+let ac;
+function tone(freq, start, dur, type = 'triangle', vol = .25) {
+  ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.value = freq; o.connect(g); g.connect(ac.destination);
+  const t = ac.currentTime + start;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.start(t); o.stop(t + dur);
+}
+function beep(f, d) { try { tone(f, 0, d); } catch(e) {} }
+function fanfare() { try { [523,659,784,1047,784,1047,1319].forEach((f, i) => tone(f, i * .12, .3)); } catch(e) {} }
+function drumroll() { try { for (let i = 0; i < 14; i++) tone(200 + i * 20, i * .07, .08, 'square', .12); } catch(e) {} }
+function sad() { try { [400,330,260,200].forEach((f, i) => tone(f, i * .18, .3, 'sawtooth', .2)); } catch(e) {} }
+
+const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+let parts = [], anim = false;
+function resize() { cv.width = innerWidth; cv.height = innerHeight; }
+addEventListener('resize', resize); resize();
+function burst(n = 160) {
+  const cols = ['#ff6f91','#ffd166','#6cc3ff','#6fd98b','#b388ff','#ff9800'];
+  for (let i = 0; i < n; i++) parts.push({ x: innerWidth / 2, y: innerHeight / 2.5, vx: (Math.random() - .5) * 18, vy: Math.random() * -16 - 4, s: 6 + Math.random() * 8, c: cols[i % cols.length], r: Math.random() * 6, life: 140 });
+  if (!anim) { anim = true; loop(); }
+}
+function loop() {
+  cx.clearRect(0, 0, cv.width, cv.height);
+  parts.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += .4; p.r += .2; p.life--; cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.fillStyle = p.c; cx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * .6); cx.restore(); });
+  parts = parts.filter(p => p.life > 0);
+  if (parts.length) requestAnimationFrame(loop); else { anim = false; cx.clearRect(0, 0, cv.width, cv.height); }
+}
+
+function chooseTeam(boxId, title, exclude, cb) {
+  const box = document.getElementById(boxId);
+  box.innerHTML = `<div style="font-size:30px;margin-bottom:6px">${title}</div>`;
+  teams.forEach((t, i) => {
+    if (i === exclude) return;
+    const b = document.createElement('button');
+    b.className = 'btn blue small'; b.style.fontSize = '24px';
+    b.textContent = t.name + ' (' + t.score + '점)';
+    b.onclick = () => cb(i);
+    box.appendChild(b);
+  });
+}
+function showMsg(boxId, html, bad) {
+  document.getElementById(boxId).innerHTML = `<div class="msg ${bad ? 'bad' : ''}">${html}</div>`;
+  saveScores();
+}
+
+function startReward() {
+  if (Math.random() < 0.2) return startClover();
+  const pts = Math.floor(Math.random() * 20) + 1;
+  document.getElementById('rewardTeams').innerHTML = '';
+  go('reward');
+  const el = document.getElementById('points'); el.innerHTML = '?';
+  drumroll();
+  let c = 0;
+  const t = setInterval(() => {
+    el.innerHTML = (Math.floor(Math.random() * 20) + 1) + '<small>점</small>';
+    if (++c > 13) {
+      clearInterval(t);
+      el.innerHTML = pts + '<small>점</small>';
+      fanfare(); burst(); setTimeout(burst, 400);
+      chooseTeam('rewardTeams', '점수를 받을 팀을 선택하세요', -1, i => {
+        teams[i].score += pts;
+        showMsg('rewardTeams', `✅ ${teams[i].name}에 ${pts}점! (현재 ${teams[i].score}점)`); beep(988, .2);
+      });
+    }
+  }, 70);
+}
+
+const BOX = 'cloverTeams';
+const missions = [
+  { ico: '💰', open() {
+      const v = 20 + Math.floor(Math.random() * 21);
+      return { title: `보너스 +${v}점!`, sub: '', run() { chooseTeam(BOX, `+${v}점을 받을 팀을 선택하세요`, -1, i => { teams[i].score += v; showMsg(BOX, `✅ ${teams[i].name}에 ${v}점! (현재 ${teams[i].score}점)`); beep(988, .2); }); } };
+  } },
+  { ico: '🔄', open() {
+      return { title: '점수 바꾸기!', sub: '다른 팀과 점수를 바꿔요', run() {
+        chooseTeam(BOX, '점수를 바꾸고 싶은 우리 팀은?', -1, a => {
+          chooseTeam(BOX, `${teams[a].name}와 점수를 바꿀 팀은?`, a, b => {
+            const t = teams[a].score; teams[a].score = teams[b].score; teams[b].score = t;
+            showMsg(BOX, `🔄 ${teams[a].name}(${teams[a].score}점) ↔ ${teams[b].name}(${teams[b].score}점) 교환!`);
+          });
+        });
+      } };
+  } },
+  { ico: '🦹', open() {
+      return { title: '20점 뺏기!', sub: '다른 팀의 20점을 가져와요', run() {
+        chooseTeam(BOX, '점수를 가져갈 우리 팀은?', -1, a => {
+          chooseTeam(BOX, '20점을 뺏을 팀은?', a, b => {
+            teams[a].score += 20; teams[b].score -= 20;
+            showMsg(BOX, `🦹 ${teams[a].name}이 ${teams[b].name}의 20점을 뺏었어요! (${teams[a].score}점 / ${teams[b].score}점)`);
+          });
+        });
+      } };
+  } },
+  { ico: '💥', open() {
+      return { title: '모든 팀 0점!', sub: '우리 팀도 0점', bad: true, run() {
+        teams.forEach(t => t.score = 0);
+        showMsg(BOX, '😱 모든 팀의 점수가 0점이 되었어요!', true); sad();
+      } };
+  } },
+  { ico: '🛡️', open() {
+      return { title: '다른 팀 모두 0점!', sub: '우리 팀만 살아남아요', run() {
+        chooseTeam(BOX, '살아남을 우리 팀은?', -1, a => {
+          teams.forEach((t, i) => { if (i !== a) t.score = 0; });
+          showMsg(BOX, `🛡️ ${teams[a].name}만 남기고 다른 팀은 모두 0점!`, true); sad();
+        });
+      } };
+  } }
+];
+function startClover() {
+  document.getElementById('cloverTeams').innerHTML = '';
+  document.getElementById('cloverGuide').textContent = '보물상자를 하나 골라 열어 보세요!';
+  const picks = missions.slice().sort(() => Math.random() - .5).slice(0, 3);
+  const box = document.getElementById('chests'); box.innerHTML = '';
+  let opened = false;
+  picks.forEach(m => {
+    const c = document.createElement('button');
+    c.className = 'chest';
+    c.innerHTML = '<span class="ico">🎁</span>상자';
+    c.onclick = () => {
+      if (opened) return; opened = true;
+      document.querySelectorAll('.chest').forEach(x => { if (x !== c) x.classList.add('dim'); });
+      const r = m.open();
+      c.classList.add('open');
+      c.innerHTML = `<span class="ico">${m.ico}</span>${r.title}<small>${r.sub}</small>`;
+      document.getElementById('cloverGuide').textContent = '🎉 미션 공개!';
+      fanfare(); burst(220);
+      setTimeout(() => r.run(), 600);
+    };
+    box.appendChild(c);
+  });
+  go('clover'); beep(784, .2);
+}
+
+/* ===== 개발자 ===== */
+function resizeImage(file, cb) {
+  const rd = new FileReader();
+  rd.onload = () => {
+    const im = new Image();
+    im.onload = () => {
+      const max = 800, sc = Math.min(1, max / Math.max(im.width, im.height));
+      const c = document.createElement('canvas');
+      c.width = im.width * sc; c.height = im.height * sc;
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      cb(c.toDataURL('image/jpeg', .75));
+    };
+    im.src = rd.result;
+  };
+  rd.readAsDataURL(file);
+}
+function openDev() {
+  const input = prompt('비밀번호를 입력하세요');
+  if (input === null) return;
+  if (input !== pw) return alert('비밀번호가 틀렸습니다.');
+  const rows = document.getElementById('devRows'); rows.innerHTML = '';
+  Q.forEach((item, i) => {
+    const r = document.createElement('div'); r.className = 'row';
+    r.dataset.img = item.img || '';
+    r.innerHTML = `<b>${i + 1}</b><textarea placeholder="문제"></textarea><input type="text" placeholder="정답">
+      <div class="imgbox"><img style="display:none"><button type="button">🖼️ 이미지</button><button type="button">✖</button><input type="file" accept="image/*" style="display:none"></div>`;
+    r.querySelector('textarea').value = item.q;
+    r.querySelector('input[type=text]').value = item.a;
+    const img = r.querySelector('img'), file = r.querySelector('input[type=file]');
+    const [bAdd, bDel] = r.querySelectorAll('.imgbox button');
+    const show = () => { if (r.dataset.img) { img.src = r.dataset.img; img.style.display = 'block'; } else { img.style.display = 'none'; } };
+    show();
+    bAdd.onclick = () => file.click();
+    bDel.onclick = () => { r.dataset.img = ''; show(); };
+    file.onchange = () => { if (file.files[0]) resizeImage(file.files[0], d => { r.dataset.img = d; show(); }); };
+    rows.appendChild(r);
+  });
+  document.getElementById('teamNames').value = teams.map(t => t.name).join(', ');
+  go('dev');
+}
+function collect() {
+  return [...document.querySelectorAll('#devRows .row')].map(r => ({
+    q: r.querySelector('textarea').value, a: r.querySelector('input[type=text]').value, img: r.dataset.img || ''
+  }));
+}
+function applyBulk() {
+  const lines = document.getElementById('bulk').value.split('\n').filter(l => l.trim());
+  const rows = document.querySelectorAll('#devRows .row');
+  lines.slice(0, 30).forEach((line, i) => {
+    const p = line.includes('\t') ? line.split('\t') : line.split('|');
+    rows[i].querySelector('textarea').value = (p[0] || '').trim();
+    rows[i].querySelector('input[type=text]').value = (p[1] || '').trim();
+  });
+  alert(lines.length + '줄을 채웠습니다. 임시 저장을 눌러 주세요.');
+}
+function getNames() {
+  const n = document.getElementById('teamNames').value.split(',').map(s => s.trim()).filter(Boolean);
+  return n.length ? n : teams.map(t => t.name);
+}
+function saveDev(quiet) {
+  Q = collect();
+  const n = getNames();
+  teams = n.map((name, i) => ({ name, score: teams[i] ? teams[i].score : 0 }));
+  saveScores();
+  try { save('quizDraft', { Q, names: n, savedAt: Date.now() }); if (quiet !== true) alert('이 브라우저에 임시 저장했습니다.\n다른 브라우저에서도 보려면 "공유 파일 만들기"를 하세요.'); }
+  catch (e) { alert('저장 공간이 부족합니다. 이미지를 줄이거나 공유 파일 방식을 사용하세요.'); }
+}
+function makeShare() {
+  saveDev(true);
+  const data = { version: Date.now(), Q, names: teams.map(t => t.name) };
+  const text = 'window.QUIZ_DATA = ' + JSON.stringify(data) + ';';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/javascript' }));
+  a.download = 'quiz-data.js'; a.click();
+  alert('quiz-data.js 파일이 내려받아졌습니다.\n깃허브 저장소에 이 파일을 올리면 모든 브라우저에서 같은 문제가 나옵니다.');
+}
+function resetUsed() { if (confirm('사라진 번호를 모두 되살릴까요?')) { used = []; save('quizUsed', used); alert('되살렸습니다.'); } }
+function resetScores() { if (confirm('모든 팀 점수를 0점으로 만들까요?')) { teams.forEach(t => t.score = 0); saveScores(); alert('초기화했습니다.'); } }
+function clearDraft() { if (confirm('이 브라우저의 임시 저장을 지울까요? (공유 파일 내용이 다시 사용됩니다)')) { localStorage.removeItem('quizDraft'); alert('지웠습니다. 새로고침하세요.'); } }
+function changePw() { const n = prompt('새 비밀번호를 입력하세요'); if (n) { pw = n; localStorage.setItem('quizPw', n); alert('변경되었습니다.'); } }
+
+renderBoard(); renderGrid();
+</script>
+</body>
+</html>
